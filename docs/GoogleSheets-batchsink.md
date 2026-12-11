@@ -126,7 +126,7 @@ fields during structure record transforming.
    response_type=code&                  
    state=state_parameter_passthrough_value&
    redirect_uri=http%3A//localhost:8080&
-   client_id=199375159079-st8toco9pfu1qi5b45fkj59unc5th2v1.apps.googleusercontent.com
+   client_id=<YOUR_CLIENT_ID>
    ```
    This will prompt you to login, authorize this client for specified scopes,
    and then redirect you to `http://localhost:8080`. It will look like an error page,
@@ -135,9 +135,9 @@ fields during structure record transforming.
    
    For example, URL of the page will be something like
    ```
-   http://localhost:8080/?state=state_parameter_passthrough_value&code=4/0AX4XfWi6PsiJiPO4MjltrcD6uoRgwci-HX16aL1-Ax-tgqYgC47NnjtCCKRoVzv46m8aJw&scope=https://www.googleapis.com/auth/drive
+   http://localhost:8080/?state=state_parameter_passthrough_value&code=<YOUR_AUTH_CODE>&scope=https://www.googleapis.com/auth/drive
    ```
-   Here, code=`4/0AX4XfWi6PsiJiPO4MjltrcD6uoRgwci-HX16aL1-Ax-tgqYgC47NnjtCCKRoVzv46m8aJw`.
+   Here, code=`<YOUR_AUTH_CODE>`.
 
    **NOTE**: If you see an error like this `Authorization Error — Error 400: admin_policy_enforced`,
    then the GCP User’s organization has a policy that restricts you from using Client IDs for third party products.
@@ -147,7 +147,7 @@ fields during structure record transforming.
    the `refresh token` in the response. Set the `code`, `client_id`, and `client_secret` in the curl command below and
    run it in a Cloud Shell terminal.
    ```
-   curl -X POST -d "code=4/0AX4XfWjgRdrWXuNxqXOOtw_9THZlwomweFrzcoHMBbTFkrKLMvo8twSXdGT9JramIYq86w&client_id=199375159079-st8toco9pfu1qi5b45fkj59unc5th2v1.apps.googleusercontent.com&client_secret=q2zQ-vc3wG5iF5twSwBQkn68&redirect_uri=http%3A//localhost:8080&grant_type=authorization_code&access_type=offline" \
+   curl -X POST -d "code=<YOUR_AUTH_CODE>&client_id=<YOUR_CLIENT_ID>&client_secret=<YOUR_CLIENT_SECRET>&redirect_uri=http%3A//localhost:8080&grant_type=authorization_code&access_type=offline" \
    https://oauth2.googleapis.com/token
    ```
 6. Now, you will have your `refresh_token`, which is the last OAuth 2.0 property that the Google Sheets Batch Sink needs

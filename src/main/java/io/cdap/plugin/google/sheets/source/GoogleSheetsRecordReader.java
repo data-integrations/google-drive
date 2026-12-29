@@ -70,7 +70,7 @@ public class GoogleSheetsRecordReader extends RecordReader<NullWritable, Structu
   public void initialize(InputSplit inputSplit, TaskAttemptContext taskAttemptContext)
     throws IOException {
     Configuration conf = taskAttemptContext.getConfiguration();
-    String schemaJson = conf.get(GoogleSheetsInputFormatProvider.PROPERTY_CONFIG_SCHEMA);
+    String schemaJson = conf.getRaw(GoogleSheetsInputFormatProvider.PROPERTY_CONFIG_SCHEMA);
     schema = Schema.parseJson(schemaJson);
     config =  GoogleSheetsInputFormatProvider.extractPropertiesFromConfig(conf);
     googleSheetsSourceClient = new GoogleSheetsSourceClient(config);

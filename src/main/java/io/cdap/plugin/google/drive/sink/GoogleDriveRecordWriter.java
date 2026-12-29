@@ -40,7 +40,7 @@ public class GoogleDriveRecordWriter extends RecordWriter<NullWritable, FileFrom
    */
   public GoogleDriveRecordWriter(TaskAttemptContext taskAttemptContext) throws IOException {
     Configuration conf = taskAttemptContext.getConfiguration();
-    String configJson = conf.get(GoogleDriveOutputFormatProvider.PROPERTY_CONFIG_JSON);
+    String configJson = conf.getRaw(GoogleDriveOutputFormatProvider.PROPERTY_CONFIG_JSON);
     GoogleDriveSinkConfig googleDriveSourceConfig =
       GoogleDriveOutputFormatProvider.GSON.fromJson(configJson, GoogleDriveSinkConfig.class);
 

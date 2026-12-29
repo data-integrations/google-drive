@@ -30,6 +30,7 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Arrays;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import javax.annotation.Nullable;
 
@@ -60,6 +61,8 @@ public abstract class GoogleAuthBaseConfig extends PluginConfig {
   public static final String FILE_IDENTIFIER = "fileIdentifier";
   public static final String IDENTIFIER_TYPE = "identifierType";
 
+  private static final Pattern IDENTIFIER_PATTERN = Pattern.compile("[A-Za-z0-9._-]+");
+  private static final String IDENTIFIER_FORMAT = "Identifiers only contain letters, digits, '.', '_' and '-'.";
   private static final String IS_SET_FAILURE_MESSAGE_PATTERN = "'%s' property is empty or macro is not available.";
 
   @Name(REFERENCE_NAME)
@@ -243,10 +246,40 @@ public abstract class GoogleAuthBaseConfig extends PluginConfig {
     return collector.getValidationFailures().isEmpty();
   }
 
+  /**
+   * Checks if the given value can be the identifier of a file or directory in Google Drive.
+   */
+  private static boolean isValidIdentifier(@Nullable String identifier) {
+    return identifier != null && IDENTIFIER_PATTERN.matcher(identifier).matches()
+      && !".".equals(identifier) && !"..".equals(identifier);
+  }
+
+  /**
+   * Returns the given identifier of a file or directory in Google Drive.
+   *
+   * @param identifier the identifier to check
+   * @return the identifier
+   * @throws IllegalArgumentException if the value can't be an identifier
+   */
+  public static String checkIdentifier(@Nullable String identifier) {
+    if (!isValidIdentifier(identifier)) {
+      throw new IllegalArgumentException(String.format("Invalid Google Drive identifier '%s'. %s",
+                                                       identifier, IDENTIFIER_FORMAT));
+    }
+    return identifier;
+  }
+
   private boolean isDirectoryOrFileAccessible(FailureCollector collector,
       GoogleDriveClient<GoogleAuthBaseConfig> driveClient)
     throws IOException {
     if (containsMacro(FILE_IDENTIFIER) || containsMacro(DIRECTORY_IDENTIFIER)) {
+      return false;
+    }
+
+    String identifier = IdentifierType.FILE_IDENTIFIER.equals(getIdentifierType()) ? fileIdentifier
+      : directoryIdentifier;
+    if (!Strings.isNullOrEmpty(identifier) && !isValidIdentifier(identifier)) {
+      // has been reported already
       return false;
     }
 
@@ -282,11 +315,20 @@ public abstract class GoogleAuthBaseConfig extends PluginConfig {
       collector.addFailure("Directory Identifier can not be null.",
                            "Provide Directory Identifier.")
         .withConfigProperty(DIRECTORY_IDENTIFIER);
+    } else if (IdentifierType.DIRECTORY_IDENTIFIER.equals(getIdentifierType()) && !containsMacro(DIRECTORY_IDENTIFIER)
+      && !isValidIdentifier(directoryIdentifier)) {
+      collector.addFailure(String.format("Directory Identifier '%s' is not valid.", directoryIdentifier),
+                           IDENTIFIER_FORMAT)
+        .withConfigProperty(DIRECTORY_IDENTIFIER);
     }
     if (IdentifierType.FILE_IDENTIFIER.equals(getIdentifierType()) && Strings.isNullOrEmpty(fileIdentifier)
       && !containsMacro(FILE_IDENTIFIER)) {
       collector.addFailure("File Identifier can not be null.",
                            "Provide File Identifier.")
+        .withConfigProperty(FILE_IDENTIFIER);
+    } else if (IdentifierType.FILE_IDENTIFIER.equals(getIdentifierType()) && !containsMacro(FILE_IDENTIFIER)
+      && !isValidIdentifier(fileIdentifier)) {
+      collector.addFailure(String.format("File Identifier '%s' is not valid.", fileIdentifier), IDENTIFIER_FORMAT)
         .withConfigProperty(FILE_IDENTIFIER);
     }
   }

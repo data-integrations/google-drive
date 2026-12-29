@@ -47,7 +47,7 @@ public class GoogleSheetsInputFormat extends InputFormat {
   public List<InputSplit> getSplits(JobContext jobContext) throws IOException {
     Configuration conf = jobContext.getConfiguration();
 
-    String headersJson = conf.get(GoogleSheetsInputFormatProvider.PROPERTY_HEADERS_JSON);
+    String headersJson = conf.getRaw(GoogleSheetsInputFormatProvider.PROPERTY_HEADERS_JSON);
     GoogleSheetsSourceConfig googleSheetsSourceConfig =
       GoogleSheetsInputFormatProvider.extractPropertiesFromConfig(conf);
 

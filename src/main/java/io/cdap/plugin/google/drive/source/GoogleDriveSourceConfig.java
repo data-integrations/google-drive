@@ -262,13 +262,18 @@ public class GoogleDriveSourceConfig extends GoogleFilteringSourceConfig impleme
     IdentifierType idType = getIdentifierType();
     if (idType == IdentifierType.FILE_IDENTIFIER) {
       return String.format("%s://%s%s/%s/%s", GOOGLE_DRIVE_SCHEMA, GOOGLE_DRIVE_AUTHORITY,
-        GOOGLE_DRIVE_FILE_PATH_PREFIX, getFileIdentifier(), GOOGLE_DRIVE_DEFAULT_FILENAME);
+        GOOGLE_DRIVE_FILE_PATH_PREFIX, getIdentifierForPath(getFileIdentifier()), GOOGLE_DRIVE_DEFAULT_FILENAME);
     } else if (idType == IdentifierType.DIRECTORY_IDENTIFIER) {
       return String.format("%s://%s%s/%s/", GOOGLE_DRIVE_SCHEMA, GOOGLE_DRIVE_AUTHORITY,
-        GOOGLE_DRIVE_FOLDER_PATH_PREFIX, getDirectoryIdentifier());
+        GOOGLE_DRIVE_FOLDER_PATH_PREFIX, getIdentifierForPath(getDirectoryIdentifier()));
     }
     throw new IllegalArgumentException(String.format("Invalid identifier type '%s'. Expected one of: %s or %s.", idType,
         IdentifierType.FILE_IDENTIFIER, IdentifierType.DIRECTORY_IDENTIFIER));
+  }
+
+  private static String getIdentifierForPath(@Nullable String identifier) {
+    // the identifier is not known yet if it is a macro
+    return identifier == null ? null : checkIdentifier(identifier);
   }
 
   @Override
@@ -492,6 +497,10 @@ public class GoogleDriveSourceConfig extends GoogleFilteringSourceConfig impleme
     this.presentationsExportingFormat = presentationsExportingFormat;
   }
 
+  public void setFileSystemProperties(String fileSystemProperties) {
+    this.fileSystemProperties = fileSystemProperties;
+  }
+
   public void setFilter(String filter) {
     this.filter = filter;
   }
@@ -610,19 +619,10 @@ public class GoogleDriveSourceConfig extends GoogleFilteringSourceConfig impleme
 
   public Map<String, String> getFileSystemProperties(@Nullable FailureCollector collector) {
     Map<String, String> properties = new HashMap<>();
-    properties.put(GOOGLE_DRIVE_FILESYSTEM_IMPL, GoogleDriveFileSystem.class.getName());
-    properties.put(GoogleDriveInputFormatProvider.PROPERTY_CONFIG_JSON, GSON.toJson(getProperties()));
-    properties.put(GOOGLE_DRIVE_FILESYSTEM_DISABLE_CACHE_KEY, Boolean.TRUE.toString());
-
-    if (fileSystemProperties != null) {
+    if (!Strings.isNullOrEmpty(fileSystemProperties)) {
       try {
         Map<String, String> userProperties = GSON.fromJson(fileSystemProperties, MAP_STRING_STRING_TYPE);
-        for (Map.Entry<String, String> entry : userProperties.entrySet()) {
-          if (entry.getKey() != null && !entry.getKey().isEmpty()) {
-            // let user override the default properties
-            properties.put(entry.getKey(), entry.getValue());
-          }
-        }
+        properties.putAll(FileSystemPropertyFilter.filter(userProperties));
       } catch (Exception e) {
         String errorMessage = String.format("Unable to parse filesystem properties, %s: %s", e.getClass().getName(),
             e.getMessage());
@@ -632,6 +632,11 @@ public class GoogleDriveSourceConfig extends GoogleFilteringSourceConfig impleme
         collector.addFailure(errorMessage, "Ensure the properties are in a valid JSON format.");
       }
     }
+
+    // set last, so that they can't be overridden
+    properties.put(GOOGLE_DRIVE_FILESYSTEM_IMPL, GoogleDriveFileSystem.class.getName());
+    properties.put(GoogleDriveInputFormatProvider.PROPERTY_CONFIG_JSON, GSON.toJson(getProperties()));
+    properties.put(GOOGLE_DRIVE_FILESYSTEM_DISABLE_CACHE_KEY, Boolean.TRUE.toString());
     return properties;
   }
 }

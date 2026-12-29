@@ -20,6 +20,8 @@ import com.google.api.services.drive.Drive;
 import com.google.api.services.drive.model.File;
 import com.google.api.services.drive.model.FileList;
 import com.google.common.base.Strings;
+import io.cdap.plugin.google.common.GoogleAuthBaseConfig;
+import io.cdap.plugin.google.common.GoogleFilteringSourceConfig;
 import io.cdap.plugin.google.drive.source.GoogleDriveSourceConfig;
 import org.apache.hadoop.fs.FileStatus;
 import org.apache.hadoop.fs.Path;
@@ -31,7 +33,9 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
+import javax.annotation.Nullable;
 
 /**
  * Utility class for Google Drive operations.
@@ -68,15 +72,40 @@ public class GoogleDriveUtils {
   ));
   private static final String FIELDS_TO_RETURN = "id, name, mimeType, size, modifiedTime";
   private static final String GOOGLE_DRIVE_FOLDER_MIME_TYPE = "application/vnd.google-apps.folder";
+  // characters that are not supported in the name of a path
+  private static final Pattern UNSUPPORTED_CHARACTERS = Pattern.compile("[/\\\\:\\p{Cntrl}]");
 
   /**
    * Retrieves the file ID for a given file or directory in Google Drive using its name.
    *
    * @param filePath The {@link Path} whose corresponding Google Drive file ID is to be retrieved.
-   * @return The file ID as a {@link String}, or {@code null} if the file is not found.
+   * @return The file ID as a {@link String}.
    */
   public static String getFileId(Path filePath) {
-    return filePath.getParent().getName(); // name is file name and parent is the file id
+    // path shape is /drive/file/d/<fileId>/<fileName>
+    Path parent = filePath == null ? null : filePath.getParent();
+    Path prefix = parent == null ? null : parent.getParent();
+    if (prefix == null
+      || !GoogleDriveSourceConfig.GOOGLE_DRIVE_FILE_PATH_PREFIX.equals(prefix.toUri().getPath())) {
+      throw new IllegalArgumentException(String.format("Invalid Google Drive file path '%s'.", filePath));
+    }
+    return GoogleAuthBaseConfig.checkIdentifier(parent.getName());
+  }
+
+  /**
+   * Retrieves the folder ID from a Google Drive folder path.
+   *
+   * @param folderPath The {@link Path} whose corresponding Google Drive folder ID is to be retrieved.
+   * @return The folder ID as a {@link String}.
+   */
+  public static String getFolderId(Path folderPath) {
+    // path shape is /drive/folders/<folderId>
+    Path parent = folderPath == null ? null : folderPath.getParent();
+    if (parent == null
+      || !GoogleDriveSourceConfig.GOOGLE_DRIVE_FOLDER_PATH_PREFIX.equals(parent.toUri().getPath())) {
+      throw new IllegalArgumentException(String.format("Invalid Google Drive folder path '%s'.", folderPath));
+    }
+    return GoogleAuthBaseConfig.checkIdentifier(folderPath.getName());
   }
 
   /**
@@ -94,16 +123,13 @@ public class GoogleDriveUtils {
   public static FileStatus[] listStatus(Drive driveService, Path dirPath, String filter) throws IOException {
     List<FileStatus> fileStatuses = new ArrayList<>();
 
-    String dirId = dirPath.getName();
-    if (dirId == null) {
-      throw new IOException("Directory not found: " + dirPath);
-    }
+    String dirId = getFolderId(dirPath);
 
     // Query Google Drive for files in the directory
     StringBuilder query = new StringBuilder("'" + dirId + "' in parents and trashed = false");
     query.append(" and ").append(getGoogleNativeExclusionQuery());
     if (!Strings.isNullOrEmpty(filter)) {
-      query.append(" and ").append(filter);
+      query.append(" and (").append(GoogleFilteringSourceConfig.checkFilter(filter)).append(")");
     }
 
     FileList result = driveService.files().list()
@@ -117,20 +143,10 @@ public class GoogleDriveUtils {
     for (File file : result.getFiles()) {
       boolean isDirectory = GOOGLE_DRIVE_FOLDER_MIME_TYPE.equals(file.getMimeType());
 
-      Path filePathWithFilePrefix;
-      if (isDirectory) {
-        filePathWithFilePrefix = new Path(String.format("%s://%s%s/%s",
-                    GoogleDriveSourceConfig.GOOGLE_DRIVE_SCHEMA,
-                    GoogleDriveSourceConfig.GOOGLE_DRIVE_AUTHORITY,
-                    GoogleDriveSourceConfig.GOOGLE_DRIVE_FOLDER_PATH_PREFIX,
-                    file.getId()));
-      } else {
-        filePathWithFilePrefix = new Path(String.format("%s://%s%s/%s/%s",
-                    GoogleDriveSourceConfig.GOOGLE_DRIVE_SCHEMA,
-                    GoogleDriveSourceConfig.GOOGLE_DRIVE_AUTHORITY,
-                    GoogleDriveSourceConfig.GOOGLE_DRIVE_FILE_PATH_PREFIX,
-                    file.getId(), file.getName()));
-      }
+      Path filePathWithFilePrefix = isDirectory
+        ? getPath(GoogleDriveSourceConfig.GOOGLE_DRIVE_FOLDER_PATH_PREFIX,
+                  GoogleAuthBaseConfig.checkIdentifier(file.getId()))
+        : getFilePath(file.getId(), file.getName());
       FileStatus fileStatus = new FileStatus(
         isDirectory ? 0 : file.getSize(),
         isDirectory,
@@ -160,17 +176,14 @@ public class GoogleDriveUtils {
   public static FileStatus listObjectStatus(Drive driveService, Path path, boolean isDir, String objectId)
       throws IOException {
     File fileSummary = driveService.files()
-        .get(objectId)
+        .get(GoogleAuthBaseConfig.checkIdentifier(objectId))
         .setFields(FIELDS_TO_RETURN)
         .setSupportsAllDrives(true)
         .execute();
 
-    Path pathWithFileName = path;
-    // if file name not equal to default file name, then we need to change the path with correct file name
-    if (!isDir && !fileSummary.getName().equals(GoogleDriveSourceConfig.GOOGLE_DRIVE_DEFAULT_FILENAME) &&
-        path.getName().equals(GoogleDriveSourceConfig.GOOGLE_DRIVE_DEFAULT_FILENAME)) {
-      pathWithFileName = new Path(path.getParent(), fileSummary.getName());
-    }
+    Path pathWithFileName = isDir
+      ? getPath(GoogleDriveSourceConfig.GOOGLE_DRIVE_FOLDER_PATH_PREFIX, objectId)
+      : getFilePath(objectId, fileSummary.getName());
     return new FileStatus(
         fileSummary.getSize() == null ? 0 : fileSummary.getSize(),
         isDir,
@@ -183,6 +196,36 @@ public class GoogleDriveUtils {
         "group",
         pathWithFileName
     );
+  }
+
+  /**
+   * Returns the path of a file, which has the file ID as the parent and the file name as the last component.
+   * Only the ID is used to read the file. The name shows which file it is, and has the file extension.
+   *
+   * @param fileId   The Google Drive file ID.
+   * @param fileName The name of the file in Google Drive. Characters that are not supported in a path are replaced.
+   * @return The {@link Path} of the file.
+   */
+  private static Path getFilePath(String fileId, @Nullable String fileName) {
+    String name = UNSUPPORTED_CHARACTERS.matcher(Strings.nullToEmpty(fileName)).replaceAll("-");
+    if (name.isEmpty() || ".".equals(name) || "..".equals(name)) {
+      name = GoogleDriveSourceConfig.GOOGLE_DRIVE_DEFAULT_FILENAME;
+    }
+    return getPath(GoogleDriveSourceConfig.GOOGLE_DRIVE_FILE_PATH_PREFIX + Path.SEPARATOR
+                     + GoogleAuthBaseConfig.checkIdentifier(fileId), name);
+  }
+
+  private static Path getPath(String parent, String name) {
+    Path path = new Path(GoogleDriveSourceConfig.GOOGLE_DRIVE_SCHEMA, GoogleDriveSourceConfig.GOOGLE_DRIVE_AUTHORITY,
+                         parent + Path.SEPARATOR + name);
+    // the path has to be the given name in the given parent
+    if (!GoogleDriveSourceConfig.GOOGLE_DRIVE_SCHEMA.equals(path.toUri().getScheme())
+      || !GoogleDriveSourceConfig.GOOGLE_DRIVE_AUTHORITY.equals(path.toUri().getAuthority())
+      || !parent.equals(path.getParent().toUri().getPath())
+      || !name.equals(path.getName())) {
+      throw new IllegalArgumentException(String.format("Invalid name '%s' of a file or folder in Google Drive.", name));
+    }
+    return path;
   }
 
   /**

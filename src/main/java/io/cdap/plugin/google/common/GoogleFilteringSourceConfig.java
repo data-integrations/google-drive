@@ -129,6 +129,47 @@ public class GoogleFilteringSourceConfig extends GoogleAuthBaseConfig {
     return filter;
   }
 
+  /**
+   * Checks that the given Google Drive query filter has balanced parentheses outside quoted string literals.
+   *
+   * @param filter the query filter expression
+   * @return the filter
+   * @throws IllegalArgumentException if parentheses are unbalanced or a quoted literal is unclosed
+   */
+  public static String checkFilter(String filter) {
+    int depth = 0;
+    char quote = 0;
+    for (int i = 0; i < filter.length(); i++) {
+      char ch = filter.charAt(i);
+      if (quote != 0) {
+        if (ch == '\\') {
+          if (i + 1 >= filter.length()) {
+            throw new IllegalArgumentException("Invalid Google Drive filter: unclosed quoted literal.");
+          }
+          i++;
+        } else if (ch == quote) {
+          quote = 0;
+        }
+      } else if (ch == '\'' || ch == '"') {
+        quote = ch;
+      } else if (ch == '(') {
+        depth++;
+      } else if (ch == ')') {
+        depth--;
+        if (depth < 0) {
+          throw new IllegalArgumentException("Invalid Google Drive filter: unbalanced parentheses.");
+        }
+      }
+    }
+    if (quote != 0) {
+      throw new IllegalArgumentException("Invalid Google Drive filter: unclosed quoted literal.");
+    }
+    if (depth != 0) {
+      throw new IllegalArgumentException("Invalid Google Drive filter: unbalanced parentheses.");
+    }
+    return filter;
+  }
+
   public String getModificationDateRange() {
     return modificationDateRange;
   }

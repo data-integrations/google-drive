@@ -50,7 +50,7 @@ public class GoogleSheetsInputFormatProvider implements InputFormatProvider {
   }
 
   public static GoogleSheetsSourceConfig extractPropertiesFromConfig(Configuration config) throws IOException {
-    String configJson = config.get(PROPERTY_CONFIG_JSON);
+    String configJson = config.getRaw(PROPERTY_CONFIG_JSON);
     JsonObject properties = GSON.fromJson(configJson, JsonObject.class)
       .getAsJsonObject(GoogleSheetsSourceConfig.CONFIGURATION_PARSE_PROPERTY_NAME);
     return GoogleSheetsSourceConfig.of(properties);

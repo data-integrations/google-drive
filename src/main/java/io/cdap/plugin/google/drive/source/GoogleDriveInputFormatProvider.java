@@ -46,7 +46,7 @@ public class GoogleDriveInputFormatProvider implements InputFormatProvider {
   }
 
   public static GoogleDriveSourceConfig extractPropertiesFromConfig(Configuration config) throws IOException {
-    String configJson = config.get(PROPERTY_CONFIG_JSON);
+    String configJson = config.getRaw(PROPERTY_CONFIG_JSON);
     JsonObject properties = GSON.fromJson(configJson, JsonObject.class)
       .getAsJsonObject(GoogleDriveSourceConfig.CONFIGURATION_PARSE_PROPERTY_NAME);
     return GoogleDriveSourceConfig.of(properties);

@@ -17,6 +17,7 @@
 package io.cdap.plugin.google.sheets.source;
 
 import com.google.api.services.drive.model.File;
+import io.cdap.plugin.google.common.GoogleAuthBaseConfig;
 import io.cdap.plugin.google.common.GoogleDriveFilteringClient;
 
 import java.io.IOException;
@@ -33,7 +34,8 @@ public class GoogleSheetsFilteringClient extends GoogleDriveFilteringClient<Goog
 
   @Override
   protected File getFilesSummaryByFileId() throws IOException, ExecutionException {
-    File file = service.files().get(config.getFileIdentifier()).setSupportsAllDrives(true).execute();
+    String fileId = GoogleAuthBaseConfig.checkIdentifier(config.getFileIdentifier());
+    File file = service.files().get(fileId).setSupportsAllDrives(true).execute();
     if (!file.getMimeType().equalsIgnoreCase(DRIVE_SPREADSHEETS_MIME)) {
       throw new ExecutionException(
         String.format("File with id: '%s' has a MIME_TYPE '%s' and is not a Google Sheets File.",

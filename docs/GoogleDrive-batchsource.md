@@ -159,6 +159,13 @@ Default 0 value means unlimited. Is not applicable for files in Google formats.
 **Body Output Format** Output format for body of file. "Bytes" and "String" values are available.
 
 **File System Properties:** Additional properties to use with the InputFormat when reading the data.
+Only `mapreduce.input.fileinputformat.input.dir.recursive`,
+`mapreduce.input.fileinputformat.input.dir.nonrecursive.ignore.subdirs`,
+`mapreduce.input.fileinputformat.list-status.num-threads`, `mapreduce.input.fileinputformat.split.maxsize`,
+`mapreduce.input.fileinputformat.split.minsize`, `mapreduce.input.linerecordreader.line.maxlength`,
+`mapred.input.dir.recursive`, `mapred.max.split.size`, `mapred.min.split.size`,
+`mapred.linerecordreader.maxlength`, and `textinputformat.record.delimiter` are supported.
+Other properties and values containing `${` are ignored with a warning.
 
 **File Encoding:** The character encoding for the file(s) to be read. The default encoding is UTF-8.
 

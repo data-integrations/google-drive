@@ -287,6 +287,13 @@
       <scope>test</scope>
     </dependency>
     <dependency>
+      <!-- needed to load the file system classes of Hadoop in tests, provided by the cluster at runtime -->
+      <groupId>commons-logging</groupId>
+      <artifactId>commons-logging</artifactId>
+      <version>1.1.3</version>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
       <groupId>com.fasterxml.jackson.core</groupId>
       <artifactId>jackson-databind</artifactId>
       <version>${jackson.databind.version}</version>

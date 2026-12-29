@@ -101,7 +101,8 @@ public class GoogleDriveFilteringClient<C extends GoogleFilteringSourceConfig> e
   }
 
   protected File getFilesSummaryByFileId() throws IOException, ExecutionException {
-    return service.files().get(config.getFileIdentifier()).setSupportsAllDrives(true).execute();
+    String fileId = GoogleAuthBaseConfig.checkIdentifier(config.getFileIdentifier());
+    return service.files().get(fileId).setSupportsAllDrives(true).execute();
   }
 
   private String generateFilter(List<ExportedType> exportedTypes) throws InterruptedException {
@@ -109,7 +110,7 @@ public class GoogleDriveFilteringClient<C extends GoogleFilteringSourceConfig> e
 
     // prepare parent
     sb.append("'");
-    sb.append(config.getDirectoryIdentifier());
+    sb.append(GoogleAuthBaseConfig.checkIdentifier(config.getDirectoryIdentifier()));
     sb.append("' in parents");
 
     // prepare query for non folders
@@ -137,8 +138,9 @@ public class GoogleDriveFilteringClient<C extends GoogleFilteringSourceConfig> e
 
     String filter = config.getFilter();
     if (!Strings.isNullOrEmpty(filter)) {
-      sb.append(" and ");
-      sb.append(filter);
+      sb.append(" and (");
+      sb.append(GoogleFilteringSourceConfig.checkFilter(filter));
+      sb.append(")");
     }
 
     DateRange modifiedDateRange = ModifiedDateRangeUtils.getDataRange(config.getModificationDateRangeType(),

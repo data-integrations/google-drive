@@ -46,6 +46,12 @@ public class GoogleDriveFileSystem extends FileSystem {
 
   @Override
   public void initialize(URI name, Configuration conf) throws IOException {
+    if (!GoogleDriveSourceConfig.GOOGLE_DRIVE_SCHEMA.equals(name.getScheme())
+      || !GoogleDriveSourceConfig.GOOGLE_DRIVE_AUTHORITY.equals(name.getAuthority())) {
+      throw new IOException(String.format("Invalid Google Drive URI '%s'. It should start with '%s://%s'.", name,
+                                          GoogleDriveSourceConfig.GOOGLE_DRIVE_SCHEMA,
+                                          GoogleDriveSourceConfig.GOOGLE_DRIVE_AUTHORITY));
+    }
     super.initialize(name, conf);
     setConf(conf);
     this.uri = URI.create(name.getScheme() + "://" + name.getAuthority());
@@ -62,6 +68,12 @@ public class GoogleDriveFileSystem extends FileSystem {
       this.filter = googleDriveSourceConfig.getFilter();
     }
   }
+
+  @Override
+  public String getScheme() {
+    return GoogleDriveSourceConfig.GOOGLE_DRIVE_SCHEMA;
+  }
+
   @Override
   public URI getUri() {
     return this.uri;
@@ -69,6 +81,7 @@ public class GoogleDriveFileSystem extends FileSystem {
 
   @Override
   public FSDataInputStream open(Path f, int bufferSize) throws IOException {
+    checkPath(f);
     return new GoogleDriveInputStream(new GoogleDriveInputStreamWrapper(driveService, f));
   }
 
@@ -103,6 +116,7 @@ public class GoogleDriveFileSystem extends FileSystem {
 
   @Override
   public FileStatus[] listStatus(Path f) throws FileNotFoundException, IOException {
+    checkPath(f);
     if (isPathDirectory(f)) {
       return GoogleDriveUtils.listStatus(driveService, f, filter);
     }
@@ -127,17 +141,16 @@ public class GoogleDriveFileSystem extends FileSystem {
 
   @Override
   public FileStatus getFileStatus(Path f) throws IOException {
+    checkPath(f);
     if (isPathDirectory(f)) {
-      return GoogleDriveUtils.listObjectStatus(driveService, f, true, f.getName());
+      return GoogleDriveUtils.listObjectStatus(driveService, f, true, GoogleDriveUtils.getFolderId(f));
     }
     return GoogleDriveUtils.listObjectStatus(driveService, f, false, GoogleDriveUtils.getFileId(f));
   }
 
   private boolean isPathDirectory(Path path) {
-    return path != null && path.toString().startsWith(String.format("%s://%s%s/",
-        GoogleDriveSourceConfig.GOOGLE_DRIVE_SCHEMA,
-        GoogleDriveSourceConfig.GOOGLE_DRIVE_AUTHORITY,
-        GoogleDriveSourceConfig.GOOGLE_DRIVE_FOLDER_PATH_PREFIX));
+    String uriPath = path == null ? null : path.toUri().getPath();
+    return uriPath != null && uriPath.startsWith(GoogleDriveSourceConfig.GOOGLE_DRIVE_FOLDER_PATH_PREFIX + "/");
   }
 
 }

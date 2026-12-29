@@ -110,7 +110,7 @@ public class GoogleSheetsRecordWriter extends RecordWriter<NullWritable, Flatter
    */
   public GoogleSheetsRecordWriter(TaskAttemptContext taskAttemptContext) throws IOException {
     Configuration conf = taskAttemptContext.getConfiguration();
-    String configJson = conf.get(GoogleSheetsOutputFormatProvider.PROPERTY_CONFIG_JSON);
+    String configJson = conf.getRaw(GoogleSheetsOutputFormatProvider.PROPERTY_CONFIG_JSON);
     googleSheetsSinkConfig =
       GoogleSheetsOutputFormatProvider.GSON.fromJson(configJson, GoogleSheetsSinkConfig.class);
 

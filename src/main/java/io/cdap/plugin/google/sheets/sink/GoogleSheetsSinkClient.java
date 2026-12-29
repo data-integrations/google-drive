@@ -37,6 +37,7 @@ import com.google.api.services.sheets.v4.model.Spreadsheet;
 import com.google.api.services.sheets.v4.model.SpreadsheetProperties;
 import com.google.api.services.sheets.v4.model.UpdateCellsRequest;
 import io.cdap.plugin.google.common.APIRequestRetryer;
+import io.cdap.plugin.google.common.GoogleAuthBaseConfig;
 import io.cdap.plugin.google.sheets.common.GoogleSheetsClient;
 import io.cdap.plugin.google.sheets.sink.utils.ComplexHeader;
 import io.cdap.plugin.google.sheets.sink.utils.DimensionType;
@@ -365,7 +366,7 @@ public class GoogleSheetsSinkClient extends GoogleSheetsClient<GoogleSheetsSinkC
       .call(() -> {
         drive.files().update(spreadsheetsId, null)
           .setSupportsAllDrives(true)
-          .setAddParents(config.getDirectoryIdentifier())
+          .setAddParents(GoogleAuthBaseConfig.checkIdentifier(config.getDirectoryIdentifier()))
           .setRemoveParents("root")
           .setFields("id, parents")
           .execute();
